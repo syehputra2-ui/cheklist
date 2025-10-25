@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Checklist Harian — Per Bulan (Kategori & Warna)</title>
+  <style>
+    :root{
+      --bg:#f6fbfa;
+      --card:#ffffff;
+      --accent:#2aa79b; /* toska */
+      --muted:#6b7280;
+      --danger:#ef4444;
+      --blue:#3b82f6;
+      --yellow:#f59e0b;
+      --radius:12px;
+      --glass: rgba(42,167,155,0.06);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#0f172a;padding:18px}
+    .app{max-width:1000px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    h1{font-size:18px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    select,input[type=number],input[type=text]{padding:8px;border:1px solid #e6eef0;border-radius:10px;background:transparent}
+    button{background:var(--accent);color:white;padding:8px 12px;border-radius:10px;border:0;cursor:pointer}
+
+    /* layout */
+    .layout{display:grid;grid-template-columns:320px 1fr;gap:14px}
+    @media (max-width:900px){.layout{grid-template-columns:1fr}}
+
+    .panel{background:var(--card);padding:12px;border-radius:var(--radius);box-shadow:0 6px 18px rgba(16,24,40,0.06)}
+    .small{font-size:12px;color:var(--muted)}
+
+    /* left */
+    .left .section{margin-bottom:12px}
+    .task-input{display:flex;gap:8px}
+    .task-input input{flex:1;border-radius:10px}
+    .task-row{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:var(--glass)}
+    .task-row .text{flex:1}
+    .task-row button{background:transparent;border:0;color:var(--danger);cursor:pointer}
+
+    /* category pills */
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;font-size:13px}
+    .pill .dot{width:12px;height:12px;border-radius:50%}
+
+    /* calendar */
+    .calendar{display:grid;grid-template-rows:auto 1fr;gap:10px}
+    .monthHeader{display:flex;justify-content:space-between;align-items:center}
+    .weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+    .weekday{padding:8px;text-align:center;font-size:12px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:6px}
+    .day{min-height:72px;border-radius:10px;padding:8px;background:linear-gradient(180deg,rgba(255,255,255,0.9),rgba(250,255,253,0.96));box-shadow:0 4px 10px rgba(16,24,40,0.04);cursor:pointer;border:1px solid rgba(10,10,10,0.02);display:flex;flex-direction:column}
+    .day.inactive{opacity:0.28;background:transparent}
+    .dateNum{font-weight:700;font-size:14px}
+    .dots{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+    .dot{width:12px;height:12px;border-radius:50%}
+    .today{outline:3px solid rgba(42,167,155,0.12)}
+
+    /* right detail */
+    .detailHeader{display:flex;justify-content:space-between;align-items:center}
+    .dayTasks{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+    .task-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px}
+    .task-item .label{flex:1}
+    .task-item.completed .label{text-decoration:line-through;color:var(--muted)}
+    .task-item .remove{background:transparent;border:0;color:var(--danger);cursor:pointer}
+
+    .progress{height:12px;background:rgba(16,24,40,0.04);border-radius:999px;overflow:hidden;margin-top:8px}
+    .progress > i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s}
+
+    /* category colors */
+    .c-toska{background:linear-gradient(90deg,#8ee0d1,#2aa79b)}
+    .c-red{background:linear-gradient(90deg,#ffc4c4,#ef4444)}
+    .c-blue{background:linear-gradient(90deg,#cfe3ff,#3b82f6)}
+    .c-yellow{background:linear-gradient(90deg,#fff3b0,#f59e0b)}
+
+    /* mobile friendly touch targets */
+    input[type=checkbox]{width:22px;height:22px}
+    button, .pill, .task-item{touch-action:manipulation}
+
+    /* toast */
+    .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#111;color:#fff;padding:10px 14px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .25s}
+    .toast.show{opacity:1;pointer-events:auto}
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Checklist Harian — Per Bulan</h1>
+      <div class="controls">
+        <label class="small" for="year">Tahun</label>
+        <input id="year" type="number" min="2000" max="2100" style="width:96px" />
+        <label class="small" for="month">Bulan</label>
+        <select id="month" style="width:140px"></select>
+        <button id="prev">←</button>
+        <button id="next">→</button>
+        <button id="print">Cetak</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="panel left">
+        <div class="section">
+          <label class="small">Tambah Tugas</label>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="newTask" placeholder="Contoh: Pupuk area barat" />
+            <select id="newCat" style="width:140px">
+              <option value="toska">💚 Keseharian</option>
+              <option value="red">❤️ Pertanian</option>
+              <option value="blue">💙 Belajar</option>
+              <option value="yellow">💛 Lain-lain</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="addTask">Tambah</button>
+            <button id="addDefault" style="background:#f3f4f6;color:#111">Reset Default</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <label class="small">Daftar Tugas (klik Hapus untuk menghapus)</label>
+          <div id="tasksList" style="margin-top:8px"></div>
+        </div>
+
+        <div class="section">
+          <div class="small">Pilihan Cepat</div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button id="fillAll">Centang Semua Hari</button>
+            <button id="clearAll" style="background:var(--danger)">Hapus Semua</button>
+          </div>
+          <div style="margin-top:10px;font-size:13px;color:var(--muted)">Data disimpan otomatis di perangkat (localStorage).</div>
+        </div>
+      </aside>
+
+      <main>
+        <div class="panel calendar">
+          <div class="monthHeader">
+            <div><strong id="monthName"></strong> <span class="small" id="yearLabel"></span></div>
+            <div class="small">Klik tanggal untuk lihat/edit tugas</div>
+          </div>
+
+          <div class="weekdays">
+            <div class="weekday">Min</div>
+            <div class="weekday">Sen</div>
+            <div class="weekday">Sel</div>
+            <div class="weekday">Rab</div>
+            <div class="weekday">Kam</div>
+            <div class="weekday">Jum</div>
+            <div class="weekday">Sab</div>
+          </div>
+
+          <div class="grid" id="grid"></div>
+        </div>
+
+        <div class="details">
+          <div class="panel" id="detailPanel">
+            <div class="detailHeader">
+              <div>
+                <div id="selectedDateLabel"><strong>Pilih tanggal</strong></div>
+                <div class="small" id="selectedDateSub"></div>
+              </div>
+              <div class="small">Status: <span id="completionSummary">—</span></div>
+            </div>
+
+            <div style="margin-top:12px">
+              <div class="small">Tugas hari ini</div>
+              <div class="dayTasks" id="dayTasks"></div>
+              <div class="progress"><i id="progressInner"></i></div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+
+    <footer style="text-align:center;margin-top:12px;color:var(--muted)">Tema estetik • Otomatis ganti bulan tiap tanggal 1 • Disimpan lokal</footer>
+  </div>
+
+  <div class="toast" id="toast">Pesan</div>
+
+  <script>
+    // categories
+    const CATS = {
+      toska: {id:'toska',label:'Keseharian',color:'#2aa79b',icon:'💚',class:'c-toska'},
+      red: {id:'red',label:'Pertanian',color:'#ef4444',icon:'❤️',class:'c-red'},
+      blue: {id:'blue',label:'Belajar',color:'#3b82f6',icon:'💙',class:'c-blue'},
+      yellow: {id:'yellow',label:'Lain-lain',color:'#f59e0b',icon:'💛',class:'c-yellow'}
+    };
+
+    const monthNames=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const LS_KEY='checklist_agri_v2';
+    const defaultTasks=[
+      {id:'t1',text:'Bangun pagi & sholat',cat:'toska'},
+      {id:'t2',text:'Siram tanaman (pagi)',cat:'red'},
+      {id:'t3',text:'Cek pupuk area A',cat:'red'},
+      {id:'t4',text:'Olahraga 20 menit',cat:'toska'},
+      {id:'t5',text:'Belajar 30 menit',cat:'blue'}
+    ];
+
+    const state = {year:null,month:null,tasks:[],data:{},lastOpen:null};
+
+    // DOM
+    const grid = document.getElementById('grid');
+    const monthName = document.getElementById('monthName');
+    const yearLabel = document.getElementById('yearLabel');
+    const monthSelect = document.getElementById('month');
+    const yearInput = document.getElementById('year');
+    const tasksList = document.getElementById('tasksList');
+    const newTask = document.getElementById('newTask');
+    const newCat = document.getElementById('newCat');
+    const addTaskBtn = document.getElementById('addTask');
+    const addDefaultBtn = document.getElementById('addDefault');
+    const dayTasksEl = document.getElementById('dayTasks');
+    const completionSummary = document.getElementById('completionSummary');
+    const selectedDateLabel = document.getElementById('selectedDateLabel');
+    const selectedDateSub = document.getElementById('selectedDateSub');
+    const progressInner = document.getElementById('progressInner');
+    const toast = document.getElementById('toast');
+
+    // helpers
+    function uid(){return 'id'+Math.random().toString(36).slice(2,9)}
+    function showToast(msg, t=2200){ toast.textContent=msg; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),t); }
+
+    // persistence
+    function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+    function load(){ const raw = localStorage.getItem(LS_KEY); if(raw){ try{ Object.assign(state, JSON.parse(raw)); }catch(e){ console.warn(e); state.tasks = defaultTasks.slice(); } } else { state.tasks = defaultTasks.slice(); } }
+
+    // init month select
+    function initMonthSelect(){ monthSelect.innerHTML=''; monthNames.forEach((m,i)=>{ const opt=document.createElement('option'); opt.value=i; opt.textContent=m; monthSelect.appendChild(opt); }); }
+
+    function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+    function fmtYMD(y,m,d){ return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+
+    // load & auto-month switch
+    load(); initMonthSelect();
+    const now = new Date();
+    const lastOpen = state.lastOpen? new Date(state.lastOpen): null;
+    if(!lastOpen || now.getMonth() !== lastOpen.getMonth() || now.getFullYear() !== lastOpen.getFullYear()){
+      state.month = now.getMonth(); state.year = now.getFullYear(); state.lastOpen = now.toISOString(); save(); showToast(`🌱 Selamat datang di ${monthNames[now.getMonth()]}! Checklist bulan baru.`);
+    }
+    state.month = state.month ?? now.getMonth(); state.year = state.year ?? now.getFullYear();
+    yearInput.value = state.year; monthSelect.value = state.month;
+
+    // render tasks list (left)
+    function renderTasksList(){ tasksList.innerHTML=''; state.tasks.forEach(t=>{
+      const div = document.createElement('div'); div.className='task-row';
+      const pill = document.createElement('div'); pill.className='pill'; const dot=document.createElement('span'); dot.className='dot'; dot.style.background = CATS[t.cat]?.color || '#ddd'; pill.appendChild(dot);
+      const txt = document.createElement('div'); txt.className='text'; txt.textContent = t.text; pill.appendChild(txt);
+      const del = document.createElement('button'); del.textContent='Hapus'; del.onclick = ()=>{ if(confirm('Hapus tugas "'+t.text+'" ?')){ state.tasks = state.tasks.filter(x=>x.id!==t.id); // also remove from all days
+        for(const k in state.data){ if(state.data[k] && typeof state.data[k][t.id] !== 'undefined') delete state.data[k][t.id]; }
+        save(); renderTasksList(); renderCalendar(); showToast('Tugas dihapus'); }}
+      div.appendChild(pill); div.appendChild(del); tasksList.appendChild(div);
+    }); }
+
+    addTaskBtn.onclick = ()=>{
+      const text = newTask.value.trim(); const cat = newCat.value;
+      if(!text) return showToast('Isi nama tugas dulu');
+      const t = {id: uid(), text, cat}; state.tasks.push(t); newTask.value=''; save(); renderTasksList(); renderCalendar(); showToast('Tugas ditambahkan');
+    }
+
+    addDefaultBtn.onclick = ()=>{ if(!confirm('Reset daftar tugas ke default?')) return; state.tasks = defaultTasks.slice(); // generate new ids
+      state.tasks = state.tasks.map(t=>({id: uid(), text:t.text, cat:t.cat||'toska'})); save(); renderTasksList(); renderCalendar(); showToast('Daftar tugas direset'); }
+
+    // calendar render
+    function renderCalendar(){ grid.innerHTML=''; monthName.textContent = monthNames[state.month]; yearLabel.textContent = state.year; yearInput.value = state.year; monthSelect.value = state.month;
+      const total = daysInMonth(state.year, state.month);
+      const firstDay = new Date(state.year, state.month,1).getDay();
+      const offset = firstDay; // 0=Sun
+      // fill leading blanks
+      for(let i=0;i<offset;i++){ const e = document.createElement('div'); e.className='day inactive'; grid.appendChild(e); }
+      for(let d=1; d<=total; d++){
+        const cell = document.createElement('div'); cell.className='day';
+        const dateNum = document.createElement('div'); dateNum.className='dateNum'; dateNum.textContent = d; cell.appendChild(dateNum);
+        const dateStr = fmtYMD(state.year, state.month+1, d);
+        const dots = document.createElement('div'); dots.className='dots';
+        const dayData = state.data[dateStr]||{};
+        state.tasks.forEach(t=>{
+          const dot = document.createElement('div'); dot.className='dot'; dot.title = t.text;
+          if(dayData[t.id]){
+            dot.style.background = CATS[t.cat]?.color || '#000';
+          } else dot.style.background = 'rgba(0,0,0,0.06)';
+          dots.appendChild(dot);
+        });
+        cell.appendChild(dots);
+        if(d===now.getDate() && state.month===now.getMonth() && state.year===now.getFullYear()) cell.classList.add('today');
+        cell.onclick = ()=> openDay(dateStr);
+        grid.appendChild(cell);
+      }
+    }
+
+    // selected day
+    let selectedDate = null;
+    function openDay(dateStr){ selectedDate = dateStr; const d = new Date(dateStr); selectedDateLabel.innerHTML = `<strong>${d.getDate()} ${monthNames[d.getMonth()]}</strong>`; selectedDateSub.textContent = dateStr; renderDayTasks(); }
+
+    function renderDayTasks(){ dayTasksEl.innerHTML=''; if(!selectedDate) return; const dayData = state.data[selectedDate] || {}; state.tasks.forEach(t=>{
+      const row = document.createElement('div'); row.className = 'task-item'; if(dayData[t.id]) row.classList.add('completed');
+      // style bg by category
+      row.style.background = (t.cat && CATS[t.cat]) ? CATS[t.cat].color + '20' : 'transparent';
+      const chk = document.createElement('input'); chk.type='checkbox'; chk.checked = !!dayData[t.id]; chk.onchange = ()=>{ dayData[t.id] = chk.checked; state.data[selectedDate] = dayData; save(); renderCalendar(); renderDayTasks(); };
+      const label = document.createElement('div'); label.className='label'; label.textContent = `${CATS[t.cat].icon} ${t.text}`;
+      const remove = document.createElement('button'); remove.className='remove'; remove.textContent='Hapus'; remove.onclick = ()=>{ if(confirm('Hapus entri tugas ini untuk hari ini?')){ if(dayData[t.id]) delete dayData[t.id]; state.data[selectedDate]=dayData; save(); renderDayTasks(); renderCalendar(); }}
+      row.appendChild(chk); row.appendChild(label); row.appendChild(remove);
+      dayTasksEl.appendChild(row);
+    });
+
+      // update progress
+      const total = state.tasks.length; const done = state.tasks.filter(t=> (state.data[selectedDate]||{})[t.id]).length; completionSummary.textContent = `${done}/${total}`; const pct = total? Math.round((done/total)*100):0; progressInner.style.width = pct + '%';
+    }
+
+    // quick actions
+    document.getElementById('fillAll').onclick = ()=>{
+      if(!selectedDate) return showToast('Pilih tanggal dulu'); if(!confirm('Centang semua tugas untuk tanggal '+selectedDate+' ?')) return;
+      state.data[selectedDate] = state.data[selectedDate]||{}; state.tasks.forEach(t=> state.data[selectedDate][t.id]=true ); save(); renderDayTasks(); renderCalendar(); showToast('Semua dicentang');
+    }
+    document.getElementById('clearAll').onclick = ()=>{ if(!confirm('Hapus semua data checklist untuk bulan ini?')) return; const y=state.year,m=state.month; const total=daysInMonth(y,m); for(let d=1;d<=total;d++){ const key = fmtYMD(y,m+1,d); delete state.data[key]; } save(); renderCalendar(); if(selectedDate) renderDayTasks(); showToast('Semua data bulan dihapus'); }
+
+    // month controls
+    document.getElementById('prev').onclick = ()=>{ state.month--; if(state.month<0){ state.month=11; state.year--; } save(); renderCalendar(); }
+    document.getElementById('next').onclick = ()=>{ state.month++; if(state.month>11){ state.month=0; state.year++; } save(); renderCalendar(); }
+    document.getElementById('print').onclick = ()=> window.print();
+    monthSelect.onchange = ()=>{ state.month = parseInt(monthSelect.value); save(); renderCalendar(); }
+    yearInput.onchange = ()=>{ state.year = parseInt(yearInput.value)||state.year; save(); renderCalendar(); }
+
+    // initial render
+    renderTasksList(); renderCalendar(); openDay(fmtYMD(state.year,state.month+1, now.getDate()));
+
+    // periodic check for new month (every 30 minutes)
+    setInterval(()=>{
+      const n = new Date(); const prev = new Date(state.lastOpen||0);
+      if(n.getMonth() !== prev.getMonth() || n.getFullYear() !== prev.getFullYear()){
+        state.month = n.getMonth(); state.year = n.getFullYear(); state.lastOpen = n.toISOString(); save(); renderCalendar(); showToast('🌱 Bulan baru — checklist siap');
+      } else { state.lastOpen = n.toISOString(); save(); }
+    }, 30*60*1000);
+
+  </script>
+</body>
+</html>
